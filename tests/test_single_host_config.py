@@ -237,12 +237,12 @@ class TestTheSiteARaidCameFrom:
         assert ctx.wcl_client.api_url == "https://wcl.pond.test/api"
         assert ctx.client_for("sod").api_url == "https://sod.warcraftlogs.com/api/v2/client"
 
-    def test_with_nothing_configured_the_main_site_is_the_source(self):
+    def test_with_nothing_configured_the_default_game_forever_is_the_source(self):
         from wcl_app import AppContext
 
         ctx = AppContext(config={"client_id": "id", "client_secret": "secret"})
         assert ctx.client_for(None) is ctx.wcl_client
-        assert ctx.client_for(None).api_url == "https://www.warcraftlogs.com/api/v2/client"
+        assert ctx.client_for(None).api_url == "https://forever.warcraftlogs.com/api/v2/client"
 
 
 def test_a_malformed_configured_url_signs_in_on_the_main_site(monkeypatch):

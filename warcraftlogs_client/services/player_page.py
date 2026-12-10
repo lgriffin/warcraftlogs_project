@@ -20,6 +20,8 @@ if TYPE_CHECKING:  # the names callers import through this alias
     from wcl_app.player_page import PlayerPageData as PlayerPageData
     from wcl_app.player_page import PlayerPageService as PlayerPageService
     from wcl_app.player_page import PlayerRef as PlayerRef
+    from wcl_app.player_page import character_name as character_name
+    from wcl_app.player_page import character_page_url as character_page_url
     from wcl_app.player_page import parse_report_code as parse_report_code
     from wcl_app.player_page import server_slug as server_slug
 

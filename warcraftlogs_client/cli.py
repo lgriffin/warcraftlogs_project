@@ -26,9 +26,33 @@ from .version import __version__
 
 if TYPE_CHECKING:
     from .database import PerformanceDB
-    from .services import AppContext, BridgeService, PlayerLog, PlayerRef, Profile, ProfileService, RaidService, Spread
+    from .services import (
+        AppContext,
+        BridgeService,
+        GameService,
+        PlayerLog,
+        PlayerRef,
+        Profile,
+        ProfileService,
+        RaidService,
+        Spread,
+    )
 
 console = get_console()
+
+# WoW Forever characters have a first name and a surname: on a command line the name goes in quotes.
+NAME_HINT = ' (quote a first name and surname: "Ada Stormhide")'
+GAME_KEYS = ("forever", "classic", "tbc")  # what "game" takes, mapped to sites in _game_version
+
+
+def character_name(text: str) -> str:
+    """argparse type for a character name: words joined by one space ("Ada  Stormhide" -> "Ada Stormhide"), so a
+    lookup matches what is stored; storage ignores case, so the case typed is kept."""
+    return " ".join(text.split())
+
+
+def _game_version(key: str) -> str:
+    return "fresh" if key == "tbc" else key
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -50,6 +74,8 @@ Examples:
   %(prog)s player add Hadur --new          # Import and add every newly found report
   %(prog)s player role Hadur healer         # Always analyse Hadur as a healer
   %(prog)s player lineage Hadur             # Min / mean / max across Hadur's raids
+  %(prog)s history "Ada Stormhide"          # Forever names have a surname: quote them
+  %(prog)s game tbc                        # Import from TBC Anniversary instead of Forever
         """,
     )
 
@@ -96,7 +122,9 @@ Examples:
 
     # History query
     history_parser = subparsers.add_parser("history", help="Query historical character performance")
-    history_parser.add_argument("character_name", nargs="?", help="Character name to look up")
+    history_parser.add_argument(
+        "character_name", nargs="?", type=character_name, help=f"Character name to look up{NAME_HINT}"
+    )
     history_parser.add_argument("--all", action="store_true", help="Show all tracked characters")
     history_parser.add_argument("--raids", action="store_true", help="Show imported raid list")
     history_parser.add_argument(
@@ -108,7 +136,9 @@ Examples:
     player_sub = player_parser.add_subparsers(dest="player_command", metavar="ACTION")
 
     def _player_args(p: argparse.ArgumentParser, name_required: bool = True) -> None:
-        p.add_argument("name", nargs=None if name_required else "?", help="Character name")
+        p.add_argument(
+            "name", nargs=None if name_required else "?", type=character_name, help=f"Character name{NAME_HINT}"
+        )
         p.add_argument("--server", "-s", help="Server (default: the character's page, else config default_server)")
         p.add_argument("--region", "-r", help="Region (default: the character's page, else config default_region)")
         p.add_argument("--json", action="store_true", help="Print machine-readable JSON")
@@ -137,7 +167,7 @@ Examples:
     dismiss_parser.add_argument("reports", nargs="+", help="Report codes or URLs")
 
     role_parser = player_sub.add_parser("role", help="Show or force the role a character is analysed as")
-    role_parser.add_argument("name", help="Character name")
+    role_parser.add_argument("name", type=character_name, help=f"Character name{NAME_HINT}")
     role_parser.add_argument("role", nargs="?", choices=["healer", "tank", "melee", "ranged", "dps"])
     role_parser.add_argument("--report", help="Only for this report (code or URL); default is every raid")
     role_parser.add_argument("--clear", action="store_true", help="Remove the override and let analysis guess again")
@@ -147,7 +177,7 @@ Examples:
     role_parser.add_argument("--json", action="store_true", help="Print machine-readable JSON")
 
     lineage_parser = player_sub.add_parser("lineage", help="Min / mean / max of a character's numbers across raids")
-    lineage_parser.add_argument("name", help="Character name")
+    lineage_parser.add_argument("name", type=character_name, help=f"Character name{NAME_HINT}")
     lineage_parser.add_argument("--top", type=int, default=15, help="Spells and consumables to list")
     lineage_parser.add_argument("--include-reference", action="store_true", help="Also count reference raids")
     lineage_parser.add_argument("--json", action="store_true", help="Print machine-readable JSON")
@@ -163,6 +193,8 @@ Examples:
     _add_profile_parser(subparsers)
     _add_discord_parser(subparsers)
     _add_hub_parser(subparsers)
+    game_parser = subparsers.add_parser("game", help="Show or switch the game imports come from (default: Forever)")
+    game_parser.add_argument("game", nargs="?", choices=GAME_KEYS, help="forever, classic (Era) or tbc (Anniversary)")
     return parser
 
 
@@ -865,6 +897,30 @@ def run_hub_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _game_service() -> "GameService":
+    from .services import AppContext, GameService
+
+    return GameService.desktop(AppContext.desktop(with_config=False))  # with the saved profile, if any
+
+
+def run_game_command(args: argparse.Namespace) -> int:
+    """``game``: show the game imports come from, or switch it; each game keeps its own guild."""
+    service = _game_service()
+    if args.game:
+        version = _game_version(args.game)
+        if service.switch(version):
+            console.info(f"Imports now come from {service.label()}.")
+        else:
+            console.info(f"Already on {service.label()}.")
+    else:
+        console.info(f"Game: {service.label()}")
+        console.info("Switch with: game forever | game classic | game tbc")
+    locked = service.locked_by()
+    if locked:
+        console.info(f"The active profile {locked} names its own game; it wins until you switch profile.")
+    return 0
+
+
 def main() -> int:
     parser = create_parser()
     args = parser.parse_args()
@@ -895,6 +951,7 @@ def main() -> int:
         "profile": run_profile_command,
         "discord": run_discord_command,
         "hub": run_hub_command,
+        "game": run_game_command,
     }
 
     handler = commands.get(args.command)

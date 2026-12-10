@@ -9,7 +9,7 @@
     "character_name": "",
     "character_server": "",
     "character_region": "eu",
-    "wcl_api_url": "https://fresh.warcraftlogs.com/api/v2/client",
+    "wcl_api_url": "https://forever.warcraftlogs.com/api/v2/client",
     "discord_client_id": "",
     "toads_hub_url": "",
     "role_thresholds": {

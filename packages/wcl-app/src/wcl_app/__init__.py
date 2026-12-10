@@ -23,6 +23,7 @@ from wcl_app.character_pages import CharacterPage, CharacterPageService
 from wcl_app.characters import CharacterComparison, CharacterDossier, CharacterService, CharacterTrends
 from wcl_app.charts import Chart, ChartError, Series
 from wcl_app.context import AnalysisThresholds, AppContext, ProgressCallback, validate_report_code
+from wcl_app.game import GameChoice, GameService
 from wcl_app.healing import HealingService, WeeklyHealing
 from wcl_app.home import HomeLayout, HomePage, HomeService, HomeWidget, JsonLayoutStore, WidgetSpec
 from wcl_app.identity import DiscordNotConfigured, IdentityService
@@ -62,6 +63,8 @@ __all__ = [
     "Chart",
     "ChartError",
     "DiscordNotConfigured",
+    "GameChoice",
+    "GameService",
     "GuildMatch",
     "HealingService",
     "HomeLayout",

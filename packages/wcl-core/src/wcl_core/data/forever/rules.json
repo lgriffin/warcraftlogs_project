@@ -2,7 +2,9 @@
   "_comment": [
     "WoW Forever ruleset (wcl_core.rules), picked for every report on Forever's Warcraft Logs site. Forever is level 60",
     "and built on Classic, so it starts as the Classic ruleset and its catalogs; a table set here, or a catalog added",
-    "to this folder, replaces Classic's once real Forever logs show what differs."
+    "to this folder, replaces Classic's once real Forever logs show what differs. Forever opens Paladins and Shamans",
+    "to both factions; nothing here is faction-bound, so a raid with both gets both classes' roles, totems and",
+    "Judgements (tests/test_rules.py::test_forever_has_paladins_and_shamans_in_one_raid)."
   ],
   "extends": "classic"
 }

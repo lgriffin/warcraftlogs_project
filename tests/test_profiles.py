@@ -183,7 +183,7 @@ class TestProfileService:
 
 
 def test_raid_service_guild_comes_from_the_profile_then_config():
-    client = MagicMock(api_url="https://www.warcraftlogs.com/api/v2/client")
+    client = MagicMock(api_url="https://forever.warcraftlogs.com/api/v2/client")  # the default site
     ctx = AppContext(config={"guild_id": "7"}, _client=client)
     RaidService(ctx).guild_reports()
     client.get_guild_reports.assert_called_with(7)

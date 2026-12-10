@@ -190,6 +190,7 @@ class TestPublicExports:
             "profile",
             "discord",
             "hub",
+            "game",
         }
         assert subcommands == expected, f"CLI subcommands changed! Got: {subcommands}"
 

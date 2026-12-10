@@ -27,6 +27,8 @@ if TYPE_CHECKING:  # the names callers import through this alias
     from wcl_app import Chart as Chart
     from wcl_app import ChartError as ChartError
     from wcl_app import DiscordNotConfigured as DiscordNotConfigured
+    from wcl_app import GameChoice as GameChoice
+    from wcl_app import GameService as GameService
     from wcl_app import GuildMatch as GuildMatch
     from wcl_app import HealingService as HealingService
     from wcl_app import HomeLayout as HomeLayout
@@ -85,6 +87,7 @@ for _name in (
     "characters",
     "charts",
     "context",
+    "game",
     "healing",
     "home",
     "identity",

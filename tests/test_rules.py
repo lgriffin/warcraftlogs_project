@@ -67,6 +67,27 @@ class TestBundledRulesets:
         for catalog in CATALOGS:
             assert forever.config_path(catalog) == classic.config_path(catalog)
 
+    def test_forever_has_paladins_and_shamans_in_one_raid(self, mock_client):
+        """Forever opens Paladins and Shamans to both factions, so one raid can have both: each is a healer and
+        hybrid candidate, and both classes' raid tools (Judgements, totems) are in its catalogs."""
+        forever = load_ruleset(FOREVER_RULES)
+        for wow_class in ("Paladin", "Shaman"):
+            assert wow_class in forever.healer_classes and wow_class in forever.hybrid_classes
+        assert "Paladin" in forever.tank_classes
+
+        actors = [
+            {"name": "Lightbeard", "subType": "Paladin", "id": 1},
+            {"name": "Stormhide", "subType": "Shaman", "id": 2},
+        ]
+        mock_client.get_healing_data.return_value = [{"type": "heal", "amount": 5_000_000}]
+        healers = _identify_healers(mock_client, "r1", actors, 200_000, forever)
+        assert [(h.name, h.player_class) for h in healers] == [("Lightbeard", "Paladin"), ("Stormhide", "Shaman")]
+
+        debuffs = json.loads(forever.config_path("debuff_config.json").read_text(encoding="utf-8"))["boss_debuffs"]
+        totems = json.loads(forever.config_path("totem_config.json").read_text(encoding="utf-8"))["totems"]
+        assert "Judgement of Wisdom" in debuffs.values() and "Stormstrike" in debuffs.values()
+        assert "Windfury Totem" in {t["name"] for t in totems.values()}
+
     @pytest.mark.parametrize(("expansion", "name"), sorted(RULESETS.items()))
     def test_each_ruleset_is_for_the_expansion_it_is_filed_under(self, expansion, name):
         assert load_ruleset(name).expansion == expansion

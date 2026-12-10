@@ -60,3 +60,14 @@ def test_expansion_comes_from_the_zone_catalogue(zone, expected):
 
 def test_catalogue_only_names_known_expansions():
     assert set(gv.ZONE_EXPANSIONS.values()) <= set(gv.EXPANSIONS)
+
+
+def test_forever_is_the_default_game_and_the_toggle_names_each_game():
+    game_label = gv.game_label
+    assert gv.DEFAULT_GAME_VERSION == "forever" and gv.GAME_CHOICES[0][0] == gv.DEFAULT_GAME_VERSION
+    assert gv.DEFAULT_SITE_API_URL == "https://forever.warcraftlogs.com/api/v2/client"
+    assert game_label("forever") == "WoW Forever"
+    assert game_label("classic") == "Classic Era"
+    assert game_label("fresh") == "TBC Anniversary"
+    assert game_label("sod") == "sod"  # not on the toggle: keeps its own name
+    assert game_label(None) == "" and game_label("") == ""

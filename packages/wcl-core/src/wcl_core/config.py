@@ -14,6 +14,8 @@ from typing import Any
 
 from pydantic import SecretStr
 
+from .game_version import DEFAULT_SITE_API_URL
+
 
 @dataclass
 class RoleThresholds:
@@ -59,7 +61,7 @@ class AppConfig:
     character_name: str = ""
     character_server: str = ""
     character_region: str = "eu"
-    wcl_api_url: str = "https://fresh.warcraftlogs.com/api/v2/client"
+    wcl_api_url: str = DEFAULT_SITE_API_URL  # WoW Forever unless config names a site
 
     # Toads badge thresholds; ``wcl_app.badges.BadgeRules.from_config`` validates them.
     badges: dict[str, Any] = field(default_factory=dict)
@@ -176,7 +178,7 @@ class ConfigManager:
             character_name=raw_config.get("character_name", ""),
             character_server=raw_config.get("character_server", ""),
             character_region=raw_config.get("character_region", "eu"),
-            wcl_api_url=raw_config.get("wcl_api_url", "https://fresh.warcraftlogs.com/api/v2/client"),
+            wcl_api_url=raw_config.get("wcl_api_url") or DEFAULT_SITE_API_URL,
             badges=badges if isinstance(badges, dict) else {},
             discord_client_id=str(raw_config.get("discord_client_id") or ""),
             toads_hub_url=str(raw_config.get("toads_hub_url") or ""),

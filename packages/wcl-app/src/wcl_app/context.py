@@ -20,10 +20,10 @@ from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, TypeAlias, TypedDict
 
-from wcl_core.client import DEFAULT_API_URL, WarcraftLogsClient
+from wcl_core.client import WarcraftLogsClient
 from wcl_core.common.errors import ConfigurationError
 from wcl_core.config import configured_api_url, configured_guild_id
-from wcl_core.game_version import api_url_for
+from wcl_core.game_version import DEFAULT_SITE_API_URL, api_url_for
 from wcl_store import RaidRepository, RaidScope
 
 # A fixed scope, or a callable a service asks at read time (``lambda: ctx.scope``) so a profile switch on the
@@ -168,7 +168,7 @@ class AppContext:
     def use_profile(self, profile: "Profile | None") -> None:
         """Switch the active profile. On the desktop the client is rebuilt when the profile's host differs."""
         self.profile = profile
-        wanted = (self.api_url or DEFAULT_API_URL).rstrip("/")
+        wanted = (self.api_url or DEFAULT_SITE_API_URL).rstrip("/")
         if self._client is not None and not self._headless and self._client.api_url != wanted:
             self._client = None
 
@@ -208,7 +208,7 @@ class AppContext:
     def wcl_client(self) -> WarcraftLogsClient:
         """Client-credentials WCL client, created on first use."""
         if self._client is None:
-            self._client = WarcraftLogsClient(self._token_manager(), api_url=self.api_url)
+            self._client = WarcraftLogsClient(self._token_manager(), api_url=self.api_url or DEFAULT_SITE_API_URL)
         return self._client
 
     def client_for(self, game_version: str | None) -> WarcraftLogsClient:
@@ -222,7 +222,7 @@ class AppContext:
         if self._headless:
             return self.wcl_client
         url = self._source_url(game_version).rstrip("/")
-        if url == (self.api_url or DEFAULT_API_URL).rstrip("/"):
+        if url == (self.api_url or DEFAULT_SITE_API_URL).rstrip("/"):
             return self.wcl_client
         return WarcraftLogsClient(self._token_manager(), api_url=url)
 
@@ -231,7 +231,7 @@ class AppContext:
         if game_version and profile is not None and profile.game_version == game_version and profile.api_url:
             return profile.api_url
         known = api_url_for(game_version) if game_version else None
-        return known or configured_api_url(self.config) or DEFAULT_API_URL
+        return known or configured_api_url(self.config) or DEFAULT_SITE_API_URL
 
     def _token_manager(self) -> "TokenManager":
         from wcl_core.auth import TokenManager

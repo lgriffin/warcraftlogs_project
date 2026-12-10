@@ -180,6 +180,20 @@ wcl_app.Chart.to_dict: def to_dict(self) -> dict[str, Any]
 wcl_app.Chart.from_dict: @classmethod def from_dict(cls, data: dict[str, Any]) -> Chart
 wcl_app.ChartError: class ChartError(ValueError)
 wcl_app.DiscordNotConfigured: class DiscordNotConfigured(Exception)
+wcl_app.GameChoice: @dataclass(frozen=True) class GameChoice
+wcl_app.GameChoice.game_version: str
+wcl_app.GameChoice.label: str
+wcl_app.GameService: class GameService
+wcl_app.GameService.__init__: def __init__(self, store: ConfigStore, ctx: AppContext | None=None) -> None
+wcl_app.GameService.desktop: @classmethod def desktop(cls, ctx: AppContext | None=None) -> GameService
+wcl_app.GameService.choices: @staticmethod def choices() -> tuple[GameChoice, ...]
+wcl_app.GameService.configured: def configured(self) -> str
+wcl_app.GameService.current: def current(self) -> str
+wcl_app.GameService.label: def label(self) -> str
+wcl_app.GameService.locked_by: def locked_by(self) -> str | None
+wcl_app.GameService.switch: def switch(self, game_version: str) -> bool
+wcl_app.GameService.store: set in __init__
+wcl_app.GameService.ctx: set in __init__
 wcl_app.GuildMatch: @dataclass(frozen=True) class GuildMatch
 wcl_app.GuildMatch.id: int
 wcl_app.GuildMatch.name: str

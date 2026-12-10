@@ -25,6 +25,17 @@ RETAIL = "retail"
 
 GAME_VERSIONS: tuple[str, ...] = (FRESH, CLASSIC, SOD, FOREVER, RETAIL)
 
+# What a new install imports from, and what the game toggle starts on: WoW Forever.
+DEFAULT_GAME_VERSION = FOREVER
+
+# The games the toggle offers, the default first: (game version, label). "TBC" is the Anniversary realms' site,
+# which went from Classic into The Burning Crusade.
+GAME_CHOICES: tuple[tuple[str, str], ...] = (
+    (FOREVER, "WoW Forever"),
+    (CLASSIC, "Classic Era"),
+    (FRESH, "TBC Anniversary"),
+)
+
 # Warcraft Logs site per game version, for building API URLs and report links. A version missing here has no host:
 # imports keep the configured ``wcl_api_url``.
 HOSTS: dict[str, str] = {
@@ -34,6 +45,9 @@ HOSTS: dict[str, str] = {
     FOREVER: "https://forever.warcraftlogs.com",
     RETAIL: "https://www.warcraftlogs.com",
 }
+
+# The client-credentials API URL a new install imports from, and a config naming no site falls back to.
+DEFAULT_SITE_API_URL = f"{HOSTS[DEFAULT_GAME_VERSION]}/api/v2/client"
 
 CLASSIC_ERA = "Classic"
 BURNING_CRUSADE = "The Burning Crusade"
@@ -84,6 +98,11 @@ def api_url_for(game_version: str) -> str | None:
     """The client-credentials API URL of a game version's site, or None when the site is not known yet."""
     host = host_for(game_version)
     return f"{host}/api/v2/client" if host else None
+
+
+def game_label(game_version: str | None) -> str:
+    """How the game toggle names a game version; one it does not offer keeps its own name."""
+    return dict(GAME_CHOICES).get(game_version or "", game_version or "")
 
 
 def host_for(game_version: str) -> str | None:

@@ -16,10 +16,12 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 import requests
 from wcl_core.common.errors import WarcraftLogsError
 from wcl_core.common.log import get_logger
+from wcl_core.game_version import DEFAULT_SITE_API_URL, game_version_for_url, host_for
 from wcl_store import RaidScope
 
 from wcl_app.badges import BadgeRules, PlayerBadges, character_stats
@@ -38,7 +40,11 @@ _REPORT_URL_RE = re.compile(r"warcraftlogs\.com/reports/([A-Za-z0-9]{16})(?:[/?#
 # apostrophes and join words with hyphens ("Pyrewood Village" -> "pyrewood-village").
 _SLUG_STRIP_RE = re.compile(r"['\u2019]")
 _SLUG_SPACE_RE = re.compile(r"\s+")
-_NAME_FORBIDDEN_RE = re.compile(r"[\s\"\\{}()\[\]<>:;,/]")
+# A name's words are separated by one space once ``character_name`` tidied it; nothing else is allowed through.
+_NAME_FORBIDDEN_RE = re.compile(r"[\"\\{}()\[\]<>:;,/\t\r\n]")
+# WoW Forever names have a first name and a surname ("Ada Stormhide"); older games have one word.
+MAX_NAME_WORDS = 3
+MAX_NAME_LENGTH = 40
 
 API_ERRORS = (WarcraftLogsError, requests.RequestException, KeyError, ValueError, TypeError, OSError)
 
@@ -66,6 +72,23 @@ def parse_report_code(text: str) -> str | None:
     return match.group(1) if match else None
 
 
+def character_name(name: str) -> str:
+    """*name* as stored: words joined by one space, each capitalised ("ada  stormhide" -> "Ada Stormhide").
+
+    Storage matches names without regard to case, so this only tidies what is shown and keeps one key per
+    character; it does not validate (``PlayerRef.create`` does)."""
+    words = _SLUG_SPACE_RE.split((name or "").strip())
+    return " ".join(w[:1].upper() + w[1:].lower() for w in words if w)
+
+
+def character_page_url(name: str, server: str, region: str, api_url: str | None) -> str:
+    """The character's page on the Warcraft Logs site *api_url* is on (Forever when it names none); a first name
+    and surname are kept as one path part ("Ada%20Stormhide")."""
+    host = host_for(game_version_for_url(api_url or DEFAULT_SITE_API_URL)) or "https://www.warcraftlogs.com"
+    path = "/".join(quote(part, safe="") for part in (region.lower(), server_slug(server), character_name(name)))
+    return f"{host}/character/{path}"
+
+
 def server_slug(server: str) -> str:
     return _SLUG_SPACE_RE.sub("-", _SLUG_STRIP_RE.sub("", server.strip())).lower()
 
@@ -80,17 +103,23 @@ class PlayerRef:
 
     @classmethod
     def create(cls, name: str, server: str, region: str) -> PlayerRef:
-        name = (name or "").strip()
+        raw = (name or "").strip()
+        name = character_name(raw)
         server = server_slug(server or "")
         region = (region or "").strip().lower()
-        if not name or _NAME_FORBIDDEN_RE.search(name) or len(name) > 24:
-            raise ValueError(f"'{name}' is not a valid character name")
+        if (
+            not name
+            or _NAME_FORBIDDEN_RE.search(raw)
+            or len(name) > MAX_NAME_LENGTH
+            or name.count(" ") >= MAX_NAME_WORDS
+        ):
+            raise ValueError(f"'{raw}' is not a valid character name")
         if not server:
             raise ValueError("A server is required")
         if not region.isalpha() or len(region) > 4:
             raise ValueError(f"'{region}' is not a valid region (e.g. eu, us)")
         # WoW names are stored capitalised; match that so the page lines up with imported rows.
-        return cls(name=name[0].upper() + name[1:].lower(), server=server, region=region)
+        return cls(name=name, server=server, region=region)
 
     @property
     def label(self) -> str:

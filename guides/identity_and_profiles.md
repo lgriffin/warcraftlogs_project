@@ -10,6 +10,12 @@ below are the intent, this guide is the how, the phase map is the order.
 - Decided 2026-10-03: **Forever is its own game version** (`forever`). It launched in November 2026 and its site is
   `https://forever.warcraftlogs.com` (in `wcl_core.game_version.HOSTS` since 2026-11-25), so a Forever profile
   imports from there. Classic Era and Hardcore stay `classic`.
+- Decided 2026-12-10: **WoW Forever is the default game.** A new install, and a config.json naming no site, imports
+  from `forever.warcraftlogs.com` (`wcl_core.game_version.DEFAULT_GAME_VERSION`). The top bar's game toggle and the
+  `game` CLI command switch to Classic Era (`classic`) or TBC Anniversary (`fresh`) through `wcl_app.game.GameService`,
+  which keeps each game's guild in `game_guilds` so switching back brings it back. A profile naming its own game wins
+  and locks the toggle while it is active. Forever names have a first name and surname ("Ada Stormhide"):
+  `PlayerRef` keeps both words, and storage finds them in any case.
 - Decided 2026-10-03: **Reuse the Toads Hub's Discord application.** The desktop is a public client with PKCE on a
   loopback redirect; the Hub owner adds `http://127.0.0.1:8765/callback` as a redirect and enables the public client.
   The code needs only the application id (`discord_client_id` or `DISCORD_CLIENT_ID`).
