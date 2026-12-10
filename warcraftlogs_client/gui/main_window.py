@@ -25,12 +25,21 @@ from PySide6.QtWidgets import (
 from wcl_core.common.errors import ConfigurationError
 
 from ..database import PerformanceDB
-from ..services import AppContext, CharacterService, OnboardingService, ProfileService, SearchService, SetupError
+from ..services import (
+    AppContext,
+    CharacterService,
+    GameService,
+    OnboardingService,
+    ProfileService,
+    SearchService,
+    SetupError,
+)
 from ..version import __version__
 from .characters_hub import CharactersHub
 from .command_palette import CommandPalette
 from .console_widget import ConsoleDock
 from .export import ChartContextMenu, export_report_dialog, report_title, save_all_charts, view_charts
+from .game_switcher import GameSwitcher
 from .home_view import HomeView, default_home_service, desktop_context
 from .insights_view import InsightsView
 from .nav_stack import NavigationStack
@@ -206,6 +215,8 @@ class MainWindow(QMainWindow):
         self._ctx = desktop_context()
         self.profile_switcher = ProfileSwitcher(ProfileService.desktop(self._ctx))
         top_bar_layout.addWidget(self.profile_switcher)
+        self.game_switcher = GameSwitcher(GameService.desktop(self._ctx))
+        top_bar_layout.addWidget(self.game_switcher)
 
         self._guild_name_label = QLabel()
         self._guild_name_label.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
@@ -342,6 +353,7 @@ class MainWindow(QMainWindow):
         self.settings_view.identity_panel.eras_changed.connect(self._on_eras_changed)
         self.settings_view.profiles_panel.profiles_changed.connect(self._on_profiles_edited)
         self.profile_switcher.profile_changed.connect(self._on_profile_changed)
+        self.game_switcher.game_changed.connect(self._on_game_changed)
 
         self._load_guild_info()
 
@@ -588,7 +600,20 @@ class MainWindow(QMainWindow):
     def _on_raid_downloaded(self):
         pass
 
+    def _on_game_changed(self, label: str):
+        # The site and guild changed in config.json; the views, the header and Settings read them again, so an
+        # unrelated save there cannot write the old game's guild or site back. Reports queued for the old site stop.
+        self._reload_config()
+        self.settings_view.reload_config()
+        self.characters_hub.character_view.reload_config()
+        self.raids_hub.download_view.stop_batch()
+        self.raids_hub.download_view.profile_changed()
+        self._guild_name_label.setText("")
+        self._load_guild_info()
+        self.status_bar.showMessage(f"Game: {label}. Imports now come from its Warcraft Logs site.")
+
     def _on_profile_changed(self, name: str):
+        self.game_switcher.refresh()  # a profile naming its own game locks the toggle on that game
         self._refresh_scoped_views()
         self.raids_hub.download_view.profile_changed()
         self._load_guild_info()
@@ -653,6 +678,7 @@ class MainWindow(QMainWindow):
         self.status_bar.showMessage(msg)
         if "saved" in msg.lower():
             self._reload_config()
+            self.game_switcher.refresh()  # Settings or setup may have moved the guild to another game
             self._load_guild_info()
 
     def offer_setup(self) -> bool:

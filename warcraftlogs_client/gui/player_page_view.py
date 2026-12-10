@@ -143,7 +143,7 @@ class PlayerPageView(QWidget):
 
         lookup = QHBoxLayout()
         self._name_input = QLineEdit()
-        self._name_input.setPlaceholderText("Character")
+        self._name_input.setPlaceholderText("Character (Forever: first name and surname)")
         self._server_input = QLineEdit()
         self._server_input.setPlaceholderText("Server, e.g. spineshatter")
         self._region_input = QLineEdit()

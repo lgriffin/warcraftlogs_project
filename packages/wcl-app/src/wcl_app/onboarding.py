@@ -294,11 +294,15 @@ class OnboardingService:
 
     def guild_settings(self, guild: GuildMatch) -> dict[str, Any]:
         """The config values that make *guild* the one imports come from: its id, name and server, and its site's
-        API URL when config's site is another one."""
+        API URL, written even when it is the default so a later change of default cannot move the guild. When the
+        site changes, the guild being left is kept for the game toggle (``wcl_app.game``)."""
+        from wcl_app.game import remember_guild
+
         values: dict[str, Any] = {"guild_id": guild.id, "guild_name": guild.name, "guild_server": guild.server}
         api_url = api_url_for(guild.game_version)
-        if api_url and guild.game_version != self.site():
-            values.update(wcl_api_url=api_url)  # a write, not a read of the default
+        if api_url:
+            values.update(wcl_api_url=api_url)
+            values.update(remember_guild(self._config(), api_url))
         return values
 
     @staticmethod

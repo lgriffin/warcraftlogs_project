@@ -561,7 +561,7 @@ class RaidGroupView(QWidget):
     def _refresh_available_list(self, current_members: list[str]):
         self._available_list.clear()
         member_set = set(current_members)
-        search = self._member_search.text().lower()
+        search = " ".join(self._member_search.text().lower().split())
         for name in self._all_character_names:
             if name not in member_set:
                 if not search or search in name.lower():

@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..services import GuildMatch, OnboardingService, SetupError
+from ..services.game import DEFAULT_GAME_VERSION
 from ..services.onboarding import KEYS_URL, REDIRECT_URL, REGIONS
 from .styles import COLORS, common_styles
 
@@ -39,11 +40,12 @@ SEARCHING = "Searching..."
 KEYS_OK = "Keys accepted by Warcraft Logs."
 GUILD_HINT = "Link to your guild's page or one of its reports, or the guild's name"
 # The Warcraft Logs sites a guild can be on, as the site picker shows them.
+# WoW Forever, the default game, comes first.
 SITES: tuple[tuple[str, str], ...] = (
-    ("fresh", "Anniversary (fresh.warcraftlogs.com)"),
+    ("forever", "WoW Forever (forever.warcraftlogs.com)"),
+    ("fresh", "Anniversary, TBC (fresh.warcraftlogs.com)"),
     ("classic", "Classic Era (classic.warcraftlogs.com)"),
     ("sod", "Season of Discovery (sod.warcraftlogs.com)"),
-    ("forever", "WoW Forever (forever.warcraftlogs.com)"),
     ("retail", "Retail (www.warcraftlogs.com)"),
 )
 
@@ -182,7 +184,7 @@ class GuildFinder(QWidget):
         try:
             return self._service.site()
         except SetupError:
-            return "fresh"
+            return DEFAULT_GAME_VERSION
 
     def search(self) -> None:
         text = self.query_input.text()

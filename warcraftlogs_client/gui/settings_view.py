@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..services.game import GAME_GUILDS, UNTAGGED_SITE
 from ..services.onboarding import KEYS_URL, is_placeholder
 from .appearance_panel import AppearancePanel
 from .hub_panel import HubPanel
@@ -483,6 +484,8 @@ class SettingsView(QWidget):
         config["guild_server"] = self.guild_server_input.text().strip()
         found = self._found_guild
         if found is not None and found.get("guild_id") == config["guild_id"] and "wcl_api_url" in found:
+            # The game toggle keeps the guild of the game being left (``wcl_app.game.remember_guild``).
+            config.update({k: v for k, v in found.items() if k in (GAME_GUILDS, UNTAGGED_SITE)})
             config["wcl_api_url"] = found["wcl_api_url"]  # the guild is on another site: import from there
         config["role_thresholds"] = {
             "healer_min_healing": self.healer_threshold.value(),

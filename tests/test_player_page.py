@@ -17,6 +17,7 @@ from warcraftlogs_client.services.player_page import (
     AddResult,
     PlayerPageService,
     PlayerRef,
+    character_name,
     parse_report_code,
     server_slug,
 )
@@ -98,11 +99,31 @@ class TestParsing:
 
     @pytest.mark.parametrize(
         "name,server,region",
-        [("", "s", "eu"), ('Bad"Name', "s", "eu"), ("Name", "", "eu"), ("Name", "s", "e1"), ("Two Words", "s", "eu")],
+        [
+            ("", "s", "eu"),
+            ('Bad"Name', "s", "eu"),
+            ("Name", "", "eu"),
+            ("Name", "s", "e1"),
+            ("One Two Three Four", "s", "eu"),
+            ("Tab\tName", "s", "eu"),
+            ("Ada " + "x" * 40, "s", "eu"),
+        ],
     )
     def test_player_ref_rejects_bad_input(self, name, server, region):
         with pytest.raises(ValueError):
             PlayerRef.create(name, server, region)
+
+    def test_forever_names_have_a_first_name_and_surname(self):
+        """WoW Forever characters are "First Surname"; the ref keeps both words, tidied to one space."""
+        ref = PlayerRef.create("  ada   STORMHIDE ", "Spine Shatter", "eu")
+        assert ref == PlayerRef("Ada Stormhide", "spine-shatter", "eu")
+        assert ref.label == "Ada Stormhide-spine-shatter (EU)"
+        assert PlayerRef.create("Ada Stormhide", "spine-shatter", "eu") == ref
+
+    def test_character_name_tidies_without_validating(self):
+        assert character_name("  ada   stormhide ") == "Ada Stormhide"
+        assert character_name("hOLYpriest") == "Holypriest"
+        assert character_name("   ") == ""
 
 
 @pytest.mark.database

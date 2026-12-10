@@ -307,12 +307,16 @@ class ProfileService:
     def backfill_eras(self) -> int:
         """Fill ``game_version`` and ``expansion`` on raids stored before they were read; returns how many changed.
 
-        The game version is the configured host's, since that is where those raids were fetched from. An
+        The game version is the configured host's, since that is where those raids were fetched from; once the game
+        toggle has moved imports elsewhere, the host they had then (``wcl_app.game.UNTAGGED_SITE``). An
         expansion the zone catalogue does not know stays unknown, and the raid stays visible in every profile.
         """
         if self.ctx is None:
             raise RuntimeError("backfill_eras needs a context")
-        default_version = game_version_for_url(configured_api_url(self.ctx.config))
+        from wcl_app.game import UNTAGGED_SITE
+
+        source = self.ctx.config.get(UNTAGGED_SITE) or configured_api_url(self.ctx.config)
+        default_version = game_version_for_url(source)
         changed = 0
         with self.ctx.repository() as repo:
             for row in repo.get_raids_without_era():

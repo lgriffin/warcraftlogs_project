@@ -33,6 +33,8 @@ from wcl_core.models import CharacterProfile, EncounterRanking
 
 from ..database import PerformanceDB
 from ..services import MyCharactersService, PlayerRef
+from ..services.game import DEFAULT_SITE_API_URL, remember_guild
+from ..services.player_page import character_name, character_page_url
 from .charts import (
     CalendarHeatmapWidget,
     SpiderChartWidget,
@@ -319,7 +321,7 @@ class CharacterView(QWidget):
         config_layout.setSpacing(10)
 
         self._char_name_input = QLineEdit()
-        self._char_name_input.setPlaceholderText("e.g. Hadur")
+        self._char_name_input.setPlaceholderText("e.g. Hadur, or Ada Stormhide on Forever")
         config_layout.addRow("Character Name:", self._char_name_input)
 
         self._char_server_input = QLineEdit()
@@ -331,7 +333,7 @@ class CharacterView(QWidget):
         config_layout.addRow("Region:", self._char_region_input)
 
         self._wcl_api_url_input = QLineEdit()
-        self._wcl_api_url_input.setPlaceholderText("https://fresh.warcraftlogs.com/api/v2/client")
+        self._wcl_api_url_input.setPlaceholderText(DEFAULT_SITE_API_URL)
         config_layout.addRow("WCL API URL:", self._wcl_api_url_input)
 
         api_note = QLabel("Use fresh.warcraftlogs.com for Classic Fresh/SoD, www.warcraftlogs.com for retail/era.")
@@ -770,6 +772,10 @@ class CharacterView(QWidget):
 
     # ── Config persistence ──
 
+    def reload_config(self) -> None:
+        """Show config.json again after the game toggle changed its site."""
+        self._load_character_config()
+
     def _load_character_config(self):
         if not os.path.exists(CONFIG_PATH):
             return
@@ -779,7 +785,7 @@ class CharacterView(QWidget):
             self._char_name_input.setText(config.get("character_name", ""))
             self._char_server_input.setText(config.get("character_server", ""))
             self._char_region_input.setText(config.get("character_region", "eu"))
-            self._wcl_api_url_input.setText(config.get("wcl_api_url", "https://fresh.warcraftlogs.com/api/v2/client"))
+            self._wcl_api_url_input.setText(config.get("wcl_api_url", DEFAULT_SITE_API_URL))
             if config.get("character_name") and config.get("character_server"):
                 self._config_section.set_collapsed(True)
         except (json.JSONDecodeError, KeyError, OSError):
@@ -794,10 +800,12 @@ class CharacterView(QWidget):
             except (json.JSONDecodeError, OSError):
                 pass
 
-        config["character_name"] = self._char_name_input.text().strip()
+        config["character_name"] = character_name(self._char_name_input.text())
         config["character_server"] = self._char_server_input.text().strip()
         config["character_region"] = self._char_region_input.text().strip() or "eu"
-        config["wcl_api_url"] = self._wcl_api_url_input.text().strip() or "https://fresh.warcraftlogs.com/api/v2/client"
+        api_url = self._wcl_api_url_input.text().strip() or DEFAULT_SITE_API_URL
+        config.update(remember_guild(config, api_url))  # another site: keep the guild of the game being left
+        config["wcl_api_url"] = api_url
 
         try:
             with open(CONFIG_PATH, "w") as f:
@@ -815,19 +823,14 @@ class CharacterView(QWidget):
     # ── WCL profile fetch ──
 
     def _update_wcl_link(self, name: str, server: str, region: str):
-        api_url = self._wcl_api_url_input.text().strip()
-        if "fresh." in api_url:
-            base = "https://fresh.warcraftlogs.com"
-        else:
-            base = "https://www.warcraftlogs.com"
-        url = f"{base}/character/{region}/{server}/{name}"
+        url = character_page_url(name, server, region, self._wcl_api_url_input.text().strip())
         self._wcl_link.setText(f'<a href="{url}" style="color: {COLORS["accent"]};">View on WarcraftLogs: {url}</a>')
 
     def _fetch_profile(self):
-        char_name = self._char_name_input.text().strip()
+        char_name = character_name(self._char_name_input.text())  # "Ada  stormhide" -> "Ada Stormhide"
         server = self._char_server_input.text().strip()
         region = self._char_region_input.text().strip() or "eu"
-        api_url = self._wcl_api_url_input.text().strip() or "https://fresh.warcraftlogs.com/api/v2/client"
+        api_url = self._wcl_api_url_input.text().strip() or DEFAULT_SITE_API_URL
 
         if not char_name or not server:
             self._no_config_label.setVisible(True)
@@ -1133,7 +1136,7 @@ class CharacterView(QWidget):
         self._refresh_btn.setEnabled(True)
         self._progress.setVisible(False)
         self.status_message.emit(f"Failed to load profile: {error_msg}")
-        char_name = self._char_name_input.text().strip()
+        char_name = character_name(self._char_name_input.text())  # "Ada  stormhide" -> "Ada Stormhide"
         if char_name:
             self._load_trends(char_name)
 
@@ -1446,7 +1449,7 @@ class CharacterView(QWidget):
         if self._profile and self._form_ref() != before:
             self._fetch_profile()
         elif not self._profile:
-            char_name = self._char_name_input.text().strip()
+            char_name = character_name(self._char_name_input.text())  # "Ada  stormhide" -> "Ada Stormhide"
             server = self._char_server_input.text().strip()
             if char_name and server:
                 self._fetch_profile()

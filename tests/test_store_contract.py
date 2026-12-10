@@ -936,6 +936,19 @@ def test_find_player_pages(repo):
     assert [p["id"] for p in repo.find_player_pages("BOB")] == [b]
 
 
+def test_forever_first_name_and_surname_characters_are_stored_and_found(repo):
+    """WoW Forever names have a space ("Ada Stormhide"): history, casts and player pages find them in any case."""
+    repo.import_raid(_analysis(healer="Ada Stormhide", game_version="forever", expansion="Classic"))
+    history = repo.get_character_history("ada stormhide")
+    assert history is not None and history.name == "Ada Stormhide" and history.total_raids == 1
+    assert {r["spell_name"] for r in repo.get_character_spell_casts("ADA STORMHIDE")} == {"Greater Heal", "Renew"}
+    assert repo.get_character_history("Ada") is None  # the first name alone is another character
+
+    page = repo.get_or_create_player_page("Ada Stormhide", "spineshatter", "eu")
+    assert repo.get_or_create_player_page("ada stormhide", "spineshatter", "eu") == page
+    assert [p["name"] for p in repo.find_player_pages("ADA STORMHIDE")] == ["Ada Stormhide"]
+
+
 def test_player_page_logs(repo):
     repo.import_raid(_analysis(GRUUL))
     page = repo.get_or_create_player_page("Holy", "spineshatter", "eu")

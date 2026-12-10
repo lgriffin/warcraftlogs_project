@@ -170,7 +170,7 @@ class FindCharacterView(QWidget):
 
     def _populate_list(self):
         self._list.clear()
-        query = self._search.text().strip().lower()
+        query = " ".join(self._search.text().lower().split())  # "ada  storm" finds "Ada Stormhide"
 
         visible = 0
         for ch in self._characters:

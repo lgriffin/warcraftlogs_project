@@ -16,7 +16,7 @@ logger = get_logger(__name__)
 
 from . import clock, http
 from .cache import get_cached_response, save_response_cache
-from .game_version import expansion_for_zone, game_version_for_url
+from .game_version import FRESH, expansion_for_zone, game_version_for_url
 from .models import (
     GEAR_SLOT_ORDER,
     GEAR_SLOTS_HIDDEN,
@@ -39,6 +39,7 @@ def _extract_report(result: dict) -> dict:
 
 
 DEFAULT_API_URL = "https://www.warcraftlogs.com/api/v2/client"
+_UNPREFIXED_CACHE_SITE = FRESH
 
 _GUILD_REPORTS_QUERY = """
 query($guildID: Int!, $limit: Int!, $page: Int!) {
@@ -190,6 +191,10 @@ class WarcraftLogsClient:
         """POST a GraphQL query. Pass user- or report-derived values in *variables*, never in *query*."""
         use_cache = use_cache and self.cache_enabled
         cache_key = query if not variables else f"{query}\n{json.dumps(variables, sort_keys=True)}"
+        if self.game_version != _UNPREFIXED_CACHE_SITE:
+            # Each site has its own reports, so a response is cached per site. Anniversary's keys keep their old,
+            # unprefixed form: responses cached before sites were told apart came from there.
+            cache_key = f"{self.api_url}\n{cache_key}"
         if use_cache:
             cached = get_cached_response(cache_key)
             if cached is not None:

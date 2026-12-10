@@ -56,7 +56,7 @@ class TestNeedsSetup:
 
     def test_the_site_is_config_s_or_the_loader_s_default(self):
         assert _service({"wcl_api_url": "https://sod.warcraftlogs.com/api/v2/client"}).site() == "sod"
-        assert _service().site() == "fresh"  # what load_config fills in when config names no site
+        assert _service().site() == "forever"  # what load_config fills in when config names no site: WoW Forever
 
     def test_placeholders(self):
         assert is_placeholder(None) and is_placeholder("") and is_placeholder("your_client_id_here")

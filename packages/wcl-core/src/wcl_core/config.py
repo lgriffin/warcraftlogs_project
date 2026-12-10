@@ -14,6 +14,8 @@ from typing import Any
 
 from pydantic import SecretStr
 
+from .game_version import DEFAULT_SITE_API_URL, FRESH, api_url_for
+
 
 @dataclass
 class RoleThresholds:
@@ -59,7 +61,7 @@ class AppConfig:
     character_name: str = ""
     character_server: str = ""
     character_region: str = "eu"
-    wcl_api_url: str = "https://fresh.warcraftlogs.com/api/v2/client"
+    wcl_api_url: str = DEFAULT_SITE_API_URL  # WoW Forever unless config names a site
 
     # Toads badge thresholds; ``wcl_app.badges.BadgeRules.from_config`` validates them.
     badges: dict[str, Any] = field(default_factory=dict)
@@ -72,6 +74,11 @@ class AppConfig:
 
     # Settings' "check for updates on start-up".
     auto_check_updates: bool = True
+
+    # The game toggle (``wcl_app.game``): each game's guild while another game is configured, and the site raids
+    # stored before eras were tagged came from.
+    game_guilds: dict[str, Any] = field(default_factory=dict)
+    untagged_raids_api_url: str = ""
 
 
 # Import the standardized error from common.errors
@@ -160,6 +167,7 @@ class ConfigManager:
         )
 
         badges = raw_config.get("badges")
+        game_guilds = raw_config.get("game_guilds")
 
         # Create main config with optional settings
         config = AppConfig(
@@ -176,11 +184,13 @@ class ConfigManager:
             character_name=raw_config.get("character_name", ""),
             character_server=raw_config.get("character_server", ""),
             character_region=raw_config.get("character_region", "eu"),
-            wcl_api_url=raw_config.get("wcl_api_url", "https://fresh.warcraftlogs.com/api/v2/client"),
+            wcl_api_url=configured_api_url(raw_config) or DEFAULT_SITE_API_URL,
             badges=badges if isinstance(badges, dict) else {},
             discord_client_id=str(raw_config.get("discord_client_id") or ""),
             toads_hub_url=str(raw_config.get("toads_hub_url") or ""),
             auto_check_updates=raw_config.get("auto_check_updates", True) is not False,
+            game_guilds=game_guilds if isinstance(game_guilds, dict) else {},
+            untagged_raids_api_url=str(raw_config.get("untagged_raids_api_url") or ""),
         )
 
         return config
@@ -249,6 +259,8 @@ def load_config(config_file: str | None = None) -> dict[str, Any]:
         "discord_client_id": config.discord_client_id,
         "toads_hub_url": config.toads_hub_url,
         "auto_check_updates": config.auto_check_updates,
+        "game_guilds": config.game_guilds,
+        "untagged_raids_api_url": config.untagged_raids_api_url,
     }
 
 
@@ -263,15 +275,24 @@ def get_app_config(config_file: str | None = None) -> AppConfig:
 # module reads them through these two functions (``tests/test_single_host_config.py``).
 
 
-def configured_api_url(config: Mapping[str, Any] | None = None) -> str | None:
-    """The client API URL config names, or None when it names none.
+# Before WoW Forever became the default (2026-12-10) a config naming no site meant the Anniversary site, and setup
+# left the URL out for a guild there. Such a config with a guild still imports from Anniversary, not Forever.
+LEGACY_SITE_API_URL = api_url_for(FRESH)
 
-    With no *config* it reads config.json, and an unreadable one also gives None.
+
+def configured_api_url(config: Mapping[str, Any] | None = None) -> str | None:
+    """The client API URL config names, or None when it names none (a new install, which gets WoW Forever).
+
+    A config naming no site but a guild was set up when Anniversary was the default, so it gives
+    ``LEGACY_SITE_API_URL``. With no *config* it reads config.json, and an unreadable one also gives None.
     """
     if config is None:
         config = _readable_config()
     value = config.get("wcl_api_url")
-    return str(value).strip() or None if value else None
+    named = str(value).strip() if value else ""
+    if named:
+        return named
+    return LEGACY_SITE_API_URL if configured_guild_id(config) is not None else None
 
 
 def configured_guild_id(config: Mapping[str, Any] | None = None) -> int | None:

@@ -464,7 +464,7 @@ The CLI provides subcommands: `unified`, `healer`, `tank`, `melee`, `ranged`, `c
   "character_name": "",
   "character_server": "",
   "character_region": "eu",
-  "wcl_api_url": "https://fresh.warcraftlogs.com/api/v2/client"
+  "wcl_api_url": "https://forever.warcraftlogs.com/api/v2/client"
 }
 ```
 
