@@ -601,8 +601,12 @@ class MainWindow(QMainWindow):
         pass
 
     def _on_game_changed(self, label: str):
-        # The site and guild changed in config.json; the views, the header and Settings read them again.
+        # The site and guild changed in config.json; the views, the header and Settings read them again, so an
+        # unrelated save there cannot write the old game's guild or site back. Reports queued for the old site stop.
         self._reload_config()
+        self.settings_view.reload_config()
+        self.characters_hub.character_view.reload_config()
+        self.raids_hub.download_view.stop_batch()
         self.raids_hub.download_view.profile_changed()
         self._guild_name_label.setText("")
         self._load_guild_info()
@@ -674,6 +678,7 @@ class MainWindow(QMainWindow):
         self.status_bar.showMessage(msg)
         if "saved" in msg.lower():
             self._reload_config()
+            self.game_switcher.refresh()  # Settings or setup may have moved the guild to another game
             self._load_guild_info()
 
     def offer_setup(self) -> bool:

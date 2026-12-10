@@ -48,17 +48,23 @@ class GameSwitcher(QWidget):
         """Show the game in use, and lock the toggle while the active profile names its own."""
         self._loading = True
         try:
-            current = self._service.current()
-            index = self.combo.findData(current)
-            if index < 0:  # a profile on a site the toggle does not offer (Season of Discovery, retail)
-                self.combo.addItem(self._service.label(), current)
-                index = self.combo.count() - 1
-            self.combo.setCurrentIndex(index)
-            locked = self._service.locked_by()
-            self.combo.setEnabled(locked is None)
-            self.combo.setToolTip(locked_tooltip(locked) if locked else TOOLTIP)
+            self._show_current()
+        except SetupError as e:  # config.json does not read: Settings shows why
+            self.combo.setEnabled(False)
+            self.combo.setToolTip(f"Game unavailable: {e}")
         finally:
             self._loading = False
+
+    def _show_current(self) -> None:
+        current = self._service.current()
+        index = self.combo.findData(current)
+        if index < 0:  # a profile on a site the toggle does not offer (Season of Discovery, retail)
+            self.combo.addItem(self._service.label(), current)
+            index = self.combo.count() - 1
+        self.combo.setCurrentIndex(index)
+        locked = self._service.locked_by()
+        self.combo.setEnabled(locked is None)
+        self.combo.setToolTip(locked_tooltip(locked) if locked else TOOLTIP)
 
     def _on_index_changed(self, index: int) -> None:
         if self._loading or index < 0:

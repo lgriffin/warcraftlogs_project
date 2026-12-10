@@ -119,11 +119,12 @@ class RaidService:
         uses), so importing them all imports nothing the profile would not show. The client pages past newer
         reports from other eras to find them.
         """
-        guild = self._guild(guild_id)
         scope = self.ctx.scope
+        if scope is not None:
+            self.check_profile_site()  # before the guild: a profile on another site has no guild here either
+        guild = self._guild(guild_id)
         if scope is None:
             return self.ctx.wcl_client.get_guild_reports(guild)
-        self.check_profile_site()
 
         def inside(r: dict[str, Any]) -> bool:
             return scope.admits(

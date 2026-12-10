@@ -136,3 +136,14 @@ class TestDownloadView:
         with patch("warcraftlogs_client.gui.download_view.webbrowser.open") as opened:
             view._on_click(view._table_model.index(0, column))
         opened.assert_called_once_with(url)
+
+
+@pytest.mark.gui
+def test_switching_game_drops_the_reports_still_queued(qtbot):
+    view = _make_download_view(qtbot)
+    view._batch_queue = ["AAAAAAAAAAAAAAAA", "BBBBBBBBBBBBBBBB"]
+    with qtbot.waitSignal(view.status_message) as blocker:
+        view.stop_batch()
+    assert view._batch_queue == [] and "2 queued report(s) not analysed" in blocker.args[0]
+    with qtbot.assertNotEmitted(view.status_message):
+        view.stop_batch()  # nothing queued: nothing to say

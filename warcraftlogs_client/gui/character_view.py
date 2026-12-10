@@ -33,7 +33,7 @@ from wcl_core.models import CharacterProfile, EncounterRanking
 
 from ..database import PerformanceDB
 from ..services import MyCharactersService, PlayerRef
-from ..services.game import DEFAULT_SITE_API_URL
+from ..services.game import DEFAULT_SITE_API_URL, remember_guild
 from ..services.player_page import character_name, character_page_url
 from .charts import (
     CalendarHeatmapWidget,
@@ -772,6 +772,10 @@ class CharacterView(QWidget):
 
     # ── Config persistence ──
 
+    def reload_config(self) -> None:
+        """Show config.json again after the game toggle changed its site."""
+        self._load_character_config()
+
     def _load_character_config(self):
         if not os.path.exists(CONFIG_PATH):
             return
@@ -799,7 +803,9 @@ class CharacterView(QWidget):
         config["character_name"] = character_name(self._char_name_input.text())
         config["character_server"] = self._char_server_input.text().strip()
         config["character_region"] = self._char_region_input.text().strip() or "eu"
-        config["wcl_api_url"] = self._wcl_api_url_input.text().strip() or DEFAULT_SITE_API_URL
+        api_url = self._wcl_api_url_input.text().strip() or DEFAULT_SITE_API_URL
+        config.update(remember_guild(config, api_url))  # another site: keep the guild of the game being left
+        config["wcl_api_url"] = api_url
 
         try:
             with open(CONFIG_PATH, "w") as f:

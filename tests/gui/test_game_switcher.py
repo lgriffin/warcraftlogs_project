@@ -51,3 +51,13 @@ def test_a_profile_on_a_site_the_toggle_does_not_offer_is_still_shown(qtbot):
     ctx.use_profile(Profile(slug="sod", name="SoD", game_version="sod"))
     switcher.refresh()
     assert switcher.combo.currentData() == "sod" and not switcher.combo.isEnabled()
+
+
+def test_a_config_it_cannot_read_disables_the_toggle(qtbot, tmp_path):
+    from wcl_app.onboarding import JsonConfigStore
+
+    broken = tmp_path / "config.json"
+    broken.write_text("{nope", encoding="utf-8")
+    switcher = GameSwitcher(GameService(JsonConfigStore(broken)))
+    qtbot.addWidget(switcher)
+    assert not switcher.combo.isEnabled() and "Game unavailable" in switcher.combo.toolTip()

@@ -905,17 +905,28 @@ def _game_service() -> "GameService":
 
 def run_game_command(args: argparse.Namespace) -> int:
     """``game``: show the game imports come from, or switch it; each game keeps its own guild."""
-    service = _game_service()
-    if args.game:
-        version = _game_version(args.game)
-        if service.switch(version):
-            console.info(f"Imports now come from {service.label()}.")
+    from .services import SetupError
+
+    try:
+        service = _game_service()
+        locked = service.locked_by()
+        if not args.game:
+            console.info(f"Game: {service.label()}")
+            console.info("Switch with: game forever | game classic | game tbc")
         else:
-            console.info(f"Already on {service.label()}.")
-    else:
-        console.info(f"Game: {service.label()}")
-        console.info("Switch with: game forever | game classic | game tbc")
-    locked = service.locked_by()
+            wanted = {c.game_version: c.label for c in service.choices()}
+            version = _game_version(args.game)
+            changed = service.switch(version)
+            if locked:
+                done = "Saved" if changed else "Already saved"
+                console.info(f"{done} {wanted[version]} as your game; the active profile keeps {service.label()}.")
+            elif changed:
+                console.info(f"Imports now come from {service.label()}.")
+            else:
+                console.info(f"Already on {service.label()}.")
+    except SetupError as e:
+        console.error(f"Error: {e}")
+        return 1
     if locked:
         console.info(f"The active profile {locked} names its own game; it wins until you switch profile.")
     return 0

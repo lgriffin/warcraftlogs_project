@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from wcl_core.config import configured_api_url
+from wcl_core.config import configured_api_url, configured_guild_id
 from wcl_core.game_version import DEFAULT_GAME_VERSION as DEFAULT_GAME_VERSION  # re-exported for frontends
 from wcl_core.game_version import (
     DEFAULT_SITE_API_URL,
@@ -28,11 +28,53 @@ from wcl_app.onboarding import ConfigStore, JsonConfigStore, SetupError
 if TYPE_CHECKING:
     from wcl_app.context import AppContext
 
-__all__ = ["GUILD_KEYS", "GameChoice", "GameService"]
+__all__ = [
+    "GAME_GUILDS",
+    "GUILD_KEYS",
+    "UNTAGGED_SITE",
+    "GameChoice",
+    "GameService",
+    "guild_for_game",
+    "remember_guild",
+]
 
-# The config values that belong to one game's guild, kept per game in ``game_guilds``.
-GUILD_KEYS: tuple[str, ...] = ("guild_id", "guild_name", "guild_server")
-_NO_GUILD: dict[str, Any] = {"guild_id": 0, "guild_name": "", "guild_server": ""}
+# The config values that belong to one game's guild, kept per game in ``game_guilds``. ``report_id`` is the default
+# report the CLI analyses, which is on that game's site too.
+GUILD_KEYS: tuple[str, ...] = ("guild_id", "guild_name", "guild_server", "report_id")
+_NO_GUILD: dict[str, Any] = {"guild_id": 0, "guild_name": "", "guild_server": "", "report_id": ""}
+GAME_GUILDS = "game_guilds"
+# The site raids stored before eras were tagged came from: the configured site when the game was first switched,
+# so a later backfill (``ProfileService.backfill_eras``) does not tag them with the game switched to.
+UNTAGGED_SITE = "untagged_raids_api_url"
+
+
+def _game_of(config: dict[str, Any]) -> str:
+    return game_version_for_url(configured_api_url(config) or DEFAULT_SITE_API_URL)
+
+
+def remember_guild(config: dict[str, Any], api_url: str) -> dict[str, Any]:
+    """The config values that keep *config*'s guild for its game when imports move to *api_url*'s site: the
+    ``game_guilds`` entry of the game being left, and the site untagged raids came from. Nothing when the game stays.
+    """
+    leaving, arriving = _game_of(config), game_version_for_url(api_url)
+    if leaving == arriving:
+        return {}
+    saved = config.get(GAME_GUILDS)
+    guilds: dict[str, Any] = dict(saved) if isinstance(saved, dict) else {}
+    guilds[leaving] = {key: config.get(key, _NO_GUILD[key]) for key in GUILD_KEYS}
+    values: dict[str, Any] = {GAME_GUILDS: guilds}
+    if not config.get(UNTAGGED_SITE):
+        values[UNTAGGED_SITE] = configured_api_url(config) or DEFAULT_SITE_API_URL
+    return values
+
+
+def guild_for_game(config: dict[str, Any], game_version: str) -> int | None:
+    """The guild imports from *game_version*'s site use: config's own on its game, else the one kept for that game."""
+    if _game_of(config) == game_version:
+        return configured_guild_id(config)
+    saved = config.get(GAME_GUILDS)
+    kept = saved.get(game_version) if isinstance(saved, dict) else None
+    return configured_guild_id(kept) if isinstance(kept, dict) else None
 
 
 @dataclass(frozen=True)
@@ -63,7 +105,7 @@ class GameService:
 
     def configured(self) -> str:
         """The game config.json imports from; a config naming no site is on the default game, WoW Forever."""
-        return game_version_for_url(configured_api_url(self.store.read()) or DEFAULT_SITE_API_URL)
+        return _game_of(self.store.read())
 
     def current(self) -> str:
         """The game imports come from now: an active profile's own game first, else the configured one."""
@@ -75,9 +117,10 @@ class GameService:
         return game_label(self.current())
 
     def locked_by(self) -> str | None:
-        """The active profile's name when it names a game of its own, which the toggle cannot change."""
+        """The active profile's name when it names a site of its own (a game version or an API URL), which the
+        toggle cannot change."""
         profile = self.ctx.profile if self.ctx is not None else None
-        if profile is not None and profile.game_version:
+        if profile is not None and profile.api_url:
             return profile.name
         return None
 
@@ -90,14 +133,11 @@ class GameService:
         if game_version not in dict(GAME_CHOICES) or api_url is None:
             raise SetupError(f"Unknown game {game_version!r}; one of {', '.join(v for v, _ in GAME_CHOICES)}")
         config = self.store.read()
-        leaving = self.configured()
-        if game_version == leaving:
+        values = remember_guild(config, api_url)
+        if not values:
             return False
-        saved = config.get("game_guilds")
-        guilds: dict[str, Any] = dict(saved) if isinstance(saved, dict) else {}
-        guilds[leaving] = {key: config.get(key, _NO_GUILD[key]) for key in GUILD_KEYS}
-        returning = guilds.get(game_version)
-        values: dict[str, Any] = {"wcl_api_url": api_url, "game_guilds": guilds}
+        returning = values[GAME_GUILDS].get(game_version)
+        values.update(wcl_api_url=api_url)  # a write: the accessors read it
         values.update({key: returning.get(key, _NO_GUILD[key]) for key in GUILD_KEYS} if returning else _NO_GUILD)
         self.store.update(values)
         if self.ctx is not None:

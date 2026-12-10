@@ -16,7 +16,7 @@ FOREVER_API = "https://forever.warcraftlogs.com/api/v2/client"
 @pytest.fixture
 def game(monkeypatch):
     ctx = AppContext(config={})
-    service = GameService(MemoryConfigStore({"guild_id": 5}), ctx)
+    service = GameService(MemoryConfigStore({"guild_id": 5, "wcl_api_url": FOREVER_API}), ctx)
     monkeypatch.setattr(cli, "_game_service", lambda: service)
     return service
 
@@ -53,3 +53,21 @@ def test_a_forever_name_is_tidied_to_one_space_and_keeps_its_case():
     args = cli.create_parser().parse_args(["history", "  Ada   Stormhide "])
     assert args.character_name == "Ada Stormhide"
     assert cli.create_parser().parse_args(["player", "show", "ada stormhide"]).name == "ada stormhide"
+
+
+def test_game_under_a_profile_saves_the_choice_and_says_the_profile_keeps_its_own(game, monkeypatch, capsys):
+    game.ctx.use_profile(Profile(slug="classic", name="Classic days", game_version="classic"))
+    assert _run(monkeypatch, "tbc") == 0
+    out = capsys.readouterr().out
+    assert "Saved TBC Anniversary as your game; the active profile keeps Classic Era." in out
+    assert game.configured() == "fresh"
+
+
+def test_game_reports_a_config_it_cannot_read(monkeypatch, capsys, tmp_path):
+    from wcl_app.onboarding import JsonConfigStore
+
+    broken = tmp_path / "config.json"
+    broken.write_text("{nope", encoding="utf-8")
+    monkeypatch.setattr(cli, "_game_service", lambda: GameService(JsonConfigStore(broken), AppContext(config={})))
+    assert _run(monkeypatch, "tbc") == 1
+    assert "Could not read config.json" in capsys.readouterr().out

@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, TypeAlias, TypedDict
 from wcl_core.client import WarcraftLogsClient
 from wcl_core.common.errors import ConfigurationError
 from wcl_core.config import configured_api_url, configured_guild_id
-from wcl_core.game_version import DEFAULT_SITE_API_URL, api_url_for
+from wcl_core.game_version import DEFAULT_SITE_API_URL, api_url_for, game_version_for_url
 from wcl_store import RaidRepository, RaidScope
 
 # A fixed scope, or a callable a service asks at read time (``lambda: ctx.scope``) so a profile switch on the
@@ -188,9 +188,15 @@ class AppContext:
 
     @property
     def guild_id(self) -> int | None:
-        """The guild imports come from: the profile's, else the configured one."""
-        if self.profile is not None and self.profile.guild_id is not None:
-            return self.profile.guild_id
+        """The guild imports come from: the profile's, else the configured one; a profile on another game than
+        config's without a guild of its own gets the guild kept for that game by the game toggle, or none."""
+        from wcl_app.game import guild_for_game
+
+        profile = self.profile
+        if profile is not None and profile.guild_id is not None:
+            return profile.guild_id
+        if profile is not None and profile.api_url:
+            return guild_for_game(self.config, game_version_for_url(profile.api_url))
         return configured_guild_id(self.config)
 
     @property

@@ -296,6 +296,12 @@ class DownloadView(QWidget):
             return
         self._start_batch(new_codes)
 
+    def stop_batch(self) -> None:
+        """Drop the reports still queued (the one running finishes): the game switched, so they are another site's."""
+        if self._batch_queue:
+            self.status_message.emit(f"Game switched: {len(self._batch_queue)} queued report(s) not analysed")
+            self._batch_queue.clear()
+
     def _start_batch(self, codes: list[str]):
         self._batch_queue = list(codes)
         self._batch_total = len(codes)
