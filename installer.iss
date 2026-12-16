@@ -9,7 +9,7 @@
 ; User data lives in %APPDATA%\WarcraftLogsAnalyzer, outside {app}, so an upgrade or uninstall never touches it.
 
 #ifndef AppVersion
-  #define AppVersion "4.5.0"
+  #define AppVersion "4.6.0"
 #endif
 
 [Setup]
