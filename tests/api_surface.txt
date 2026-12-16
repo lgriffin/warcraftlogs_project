@@ -21,6 +21,7 @@ wcl_app.AppContext.profile: 'Profile | None' = None
 wcl_app.AppContext.from_config_file: @classmethod def from_config_file(cls, config_file: str | None=None, db_path: str | None=None) -> 'AppContext'
 wcl_app.AppContext.desktop: @classmethod def desktop(cls, config_file: str | None=None, db_path: str | None=None, *, with_config: bool=True) -> 'AppContext'
 wcl_app.AppContext.headless: @classmethod def headless(cls, client: WarcraftLogsClient, storage: StorageFactory, config: dict[str, Any] | None=None, user_client: Callable[[], WarcraftLogsClient | None] | None=None, profile: 'Profile | None'=None) -> 'AppContext'
+wcl_app.AppContext.game_version: @property def game_version(self) -> str | None
 wcl_app.AppContext.scope: @property def scope(self) -> RaidScope | None
 wcl_app.AppContext.use_profile: def use_profile(self, profile: 'Profile | None') -> None
 wcl_app.AppContext.reload_config: def reload_config(self, config_file: str | None=None) -> None
@@ -420,6 +421,7 @@ wcl_app.ProfileService.activate: def activate(self, slug: str | None) -> Profile
 wcl_app.ProfileService.scope: def scope(self) -> RaidScope | None
 wcl_app.ProfileService.apply: def apply(self) -> Profile | None
 wcl_app.ProfileService.backfill_eras: def backfill_eras(self) -> int
+wcl_app.ProfileService.tag_untagged_raids: def tag_untagged_raids(self) -> int
 wcl_app.ProfileService.store: set in __init__
 wcl_app.ProfileService.ctx: set in __init__
 wcl_app.ProfileService.owner: set in __init__

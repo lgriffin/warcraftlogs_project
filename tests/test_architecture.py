@@ -67,7 +67,6 @@ KNOWN_VIOLATIONS = {
     ("gui.raid_cross_analysis_widget", "database"),
     ("gui.raid_diff_view", "database"),
     ("gui.raid_group_view", "database"),
-    ("gui.raid_list_widget", "database"),
     ("gui.raids_view", "database"),
     ("gui.reference_view", "config"),
     ("gui.reference_view", "database"),

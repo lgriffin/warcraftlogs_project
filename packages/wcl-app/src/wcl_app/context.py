@@ -17,7 +17,7 @@ repository reads, and ``wcl_client`` follows the profile's Warcraft Logs host wh
 import re
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, TypeAlias, TypedDict
 
 from wcl_core.client import WarcraftLogsClient
@@ -112,8 +112,11 @@ class AppContext:
     # analysis; the desktop's signed-in token file is never read.
     _user_client: Callable[[], WarcraftLogsClient | None] | None = field(default=None, repr=False)
     _headless: bool = field(default=False, repr=False)
-    # The active raid profile, or None for the plain, unfiltered app.
+    # The active raid profile, or None for the app without one.
     profile: "Profile | None" = None
+    # Desktop only: reads the configured site, so stored raids are read for one game at a time (``game_version``).
+    # None leaves reads unscoped by game, as headless hosts and hand-built contexts have always been.
+    _site: Callable[[], str | None] | None = field(default=None, repr=False)
 
     @classmethod
     def from_config_file(cls, config_file: str | None = None, db_path: str | None = None) -> "AppContext":
@@ -130,6 +133,8 @@ class AppContext:
         from wcl_app.profiles import saved_active_profile
 
         ctx = cls.from_config_file(config_file, db_path) if with_config else cls(config={}, db_path=db_path)
+        # Reads follow the game toggle. A database-only context has no config of its own, so it asks config.json.
+        ctx._site = (lambda: configured_api_url(ctx.config)) if with_config else configured_api_url
         profile = saved_active_profile()
         if profile is not None:
             ctx.use_profile(profile)
@@ -161,9 +166,24 @@ class AppContext:
         )
 
     @property
+    def game_version(self) -> str | None:
+        """The game stored raids are read for on the desktop: the active profile's site, else the game toggle's
+        (the configured site, WoW Forever when config names none). None where reads are not split by game."""
+        if self._site is None:
+            return None
+        profile_url = self.profile.api_url if self.profile is not None else None
+        return game_version_for_url(profile_url or self._site() or DEFAULT_SITE_API_URL)
+
+    @property
     def scope(self) -> RaidScope | None:
-        """The active profile's raid scope, or None for everything (today's behaviour)."""
-        return self.profile.scope if self.profile is not None else None
+        """What scoped reads show: the active profile's raids, and on the desktop only those of ``game_version``
+        unless the profile names its own. None for everything (a context that is not split by game, no profile).
+        """
+        scope = self.profile.scope if self.profile is not None else None
+        game = self.game_version
+        if game is None or (scope is not None and scope.game_versions):
+            return scope
+        return replace(scope if scope is not None else RaidScope(), game_versions=(game,))
 
     def use_profile(self, profile: "Profile | None") -> None:
         """Switch the active profile. On the desktop the client is rebuilt when the profile's host differs."""

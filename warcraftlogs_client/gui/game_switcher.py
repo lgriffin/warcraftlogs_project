@@ -9,12 +9,15 @@ disabled, because the profile's site wins.
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QMessageBox, QWidget
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QMessageBox, QWidget
 
 from ..services import GameService, SetupError
 from .styles import COLORS
 
-TOOLTIP = "Game: the Warcraft Logs site raids are imported from. Each game keeps its own guild."
+TOOLTIP = (
+    "Game: the Warcraft Logs site raids are imported from, and the only game whose raids are listed."
+    " Each game keeps its own guild, and the choice is kept for the next start."
+)
 
 
 def locked_tooltip(profile: str) -> str:
@@ -32,6 +35,10 @@ class GameSwitcher(QWidget):
         self._loading = False
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
+        label = QLabel("Game")
+        label.setStyleSheet(f"color: {COLORS['text_dim']}; background: transparent;")
+        layout.addWidget(label)
         self.combo = QComboBox()
         self.combo.setMinimumWidth(140)
         self.combo.setStyleSheet(

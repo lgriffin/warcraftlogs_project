@@ -139,6 +139,11 @@ class RaidsView(QWidget):
         self._raid_list.load_raids()
         self._load_boss_list()
 
+    def refresh(self):
+        """Read the raid list again after the game or the raid profile changed; a hidden view reads it when shown."""
+        if self.isVisible():
+            self._raid_list.load_raids()
+
     def _on_raid_selected(self, report_id: str):
         self.open_raid.emit(report_id)
 

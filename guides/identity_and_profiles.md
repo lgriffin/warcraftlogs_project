@@ -16,6 +16,12 @@ below are the intent, this guide is the how, the phase map is the order.
   which keeps each game's guild in `game_guilds` so switching back brings it back. A profile naming its own game wins
   and locks the toggle while it is active. Forever names have a first name and surname ("Ada Stormhide"):
   `PlayerRef` keeps both words, and storage finds them in any case.
+- Decided 2026-12-11: **The desktop shows one game at a time.** A desktop context (`AppContext.desktop`) adds the
+  toggled game (`AppContext.game_version`) to every scope whose profile names no game of its own, so with no profile
+  the raid lists show the toggled game's raids, not every game's. Raids stored before games were tagged are tagged
+  at start-up (`ProfileService.tag_untagged_raids`); until then they show under every game. Headless hosts and
+  contexts built by hand are not split by game. The Raids tab's Browse list reads through `RaidService`; the boss
+  history, insights and raid group dashboards still read the database directly and show every game.
 - Decided 2026-10-03: **Reuse the Toads Hub's Discord application.** The desktop is a public client with PKCE on a
   loopback redirect; the Hub owner adds `http://127.0.0.1:8765/callback` as a redirect and enables the public client.
   The code needs only the application id (`discord_client_id` or `DISCORD_CLIENT_ID`).

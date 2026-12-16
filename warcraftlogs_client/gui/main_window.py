@@ -213,7 +213,10 @@ class MainWindow(QMainWindow):
 
         # One desktop context for the window, so switching profile reaches every view built on it.
         self._ctx = desktop_context()
-        self.profile_switcher = ProfileSwitcher(ProfileService.desktop(self._ctx))
+        profiles = ProfileService.desktop(self._ctx)
+        # Raids stored before eras were tagged would show under every game; tag them before anything is listed.
+        profiles.tag_untagged_raids()
+        self.profile_switcher = ProfileSwitcher(profiles)
         top_bar_layout.addWidget(self.profile_switcher)
         self.game_switcher = GameSwitcher(GameService.desktop(self._ctx))
         top_bar_layout.addWidget(self.game_switcher)
@@ -608,9 +611,13 @@ class MainWindow(QMainWindow):
         self.characters_hub.character_view.reload_config()
         self.raids_hub.download_view.stop_batch()
         self.raids_hub.download_view.profile_changed()
+        self.profile_switcher.reload()  # the raid count is the new game's
+        self._refresh_scoped_views()
         self._guild_name_label.setText("")
         self._load_guild_info()
-        self.status_bar.showMessage(f"Game: {label}. Imports now come from its Warcraft Logs site.")
+        self.status_bar.showMessage(
+            f"Game: {label}. Its raids are shown, and imports come from its Warcraft Logs site."
+        )
 
     def _on_profile_changed(self, name: str):
         self.game_switcher.refresh()  # a profile naming its own game locks the toggle on that game
@@ -664,6 +671,7 @@ class MainWindow(QMainWindow):
         from .character_history_widget import CharacterHistoryWidget
 
         self.home_view.refresh()
+        self.raids_hub.raids_view.refresh()
         self.characters_hub.refresh()
         for view in self.stack.drill_views():
             if isinstance(view, CharacterHistoryWidget):
