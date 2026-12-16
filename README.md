@@ -1,4 +1,4 @@
-# WCL Analyzer v4.5.0 — TBC Edition
+# WCL Analyzer v4.6.0 — TBC Edition
 
 A desktop application for analyzing **Warcraft Logs** reports with a focus on **spell casts, utility usage, and consumable tracking** for The Burning Crusade Classic.
 
