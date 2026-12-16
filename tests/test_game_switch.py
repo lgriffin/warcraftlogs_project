@@ -9,7 +9,7 @@ from wcl_app.context import AppContext
 from wcl_app.game import GameChoice, GameService, remember_guild
 from wcl_app.onboarding import GuildMatch, JsonConfigStore, MemoryConfigStore, OnboardingService, SetupError
 from wcl_app.player_page import character_page_url
-from wcl_app.profiles import Profile
+from wcl_app.profiles import JsonProfileStore, Profile, ProfileService
 from wcl_core.config import AppConfig, ConfigManager
 from wcl_core.game_version import (
     CLASSIC,
@@ -234,3 +234,86 @@ class TestSwitchingKeepsOtherStateApart:
         ctx.use_profile(Profile(slug="mirror", name="Mirror", wcl_api_url=CLASSIC_API))
         service = GameService(MemoryConfigStore({"wcl_api_url": FOREVER_API}), ctx)
         assert service.locked_by() == "Mirror" and service.current() == CLASSIC
+
+
+class TestStoredRaidsFollowTheGame:
+    """On the desktop the raid lists show the toggled game's raids only, not every game's mixed together."""
+
+    @staticmethod
+    def _desktop(tmp_path, monkeypatch, config, raids):
+        """A desktop context on a config.json and a database holding one raid per (code, game version)."""
+        from wcl_core import paths
+        from wcl_core.models import RaidAnalysis, RaidComposition, RaidMetadata
+
+        from warcraftlogs_client.database import PerformanceDB
+
+        path = tmp_path / "config.json"
+        path.write_text(json.dumps({"client_id": "id", "client_secret": "secret", **config}), encoding="utf-8")
+        monkeypatch.setattr(paths, "get_config_path", lambda: path)
+        db_path = str(tmp_path / "t.db")
+        with PerformanceDB(db_path) as db:
+            for day, (code, version) in enumerate(raids.items()):
+                start = 1_700_000_000_000 + day * 86_400_000
+                expansion = "The Burning Crusade" if version else None  # a tagged raid has both
+                metadata = RaidMetadata(
+                    code, code, "Us", start, zone="Karazhan", game_version=version, expansion=expansion
+                )
+                db.import_raid(RaidAnalysis(metadata=metadata, composition=RaidComposition()))
+        return path, db_path
+
+    RAIDS = {"ForeverRaid00000A": FOREVER, "FreshRaid0000000A": FRESH, "LegacyRaid000000A": None}
+
+    @staticmethod
+    def _listed(ctx):
+        from wcl_app.raids import RaidService
+
+        return {r["report_id"] for r in RaidService(ctx).list_raids()}
+
+    def test_the_desktop_lists_only_the_configured_games_raids(self, tmp_path, monkeypatch):
+        path, db_path = self._desktop(tmp_path, monkeypatch, {"wcl_api_url": FOREVER_API}, self.RAIDS)
+        ctx = AppContext.desktop(str(path), db_path)
+
+        assert ctx.game_version == FOREVER
+        # A raid stored before games were tagged is in every game until it is tagged.
+        assert self._listed(ctx) == {"ForeverRaid00000A", "LegacyRaid000000A"}
+
+    def test_switching_game_switches_the_raids_listed(self, tmp_path, monkeypatch):
+        path, db_path = self._desktop(tmp_path, monkeypatch, {"wcl_api_url": FRESH_API, "guild_id": 7}, self.RAIDS)
+        ctx = AppContext.desktop(str(path), db_path)
+        ProfileService(JsonProfileStore(tmp_path / "profiles.json"), ctx).tag_untagged_raids()
+        assert self._listed(ctx) == {"FreshRaid0000000A", "LegacyRaid000000A"}  # the legacy raid came from here
+
+        GameService(JsonConfigStore(path), ctx).switch(FOREVER)
+        assert self._listed(ctx) == {"ForeverRaid00000A"}
+        # A view that builds its own database-only context reads the same game from config.json.
+        assert self._listed(AppContext.desktop(db_path=db_path, with_config=False)) == {"ForeverRaid00000A"}
+
+    def test_an_old_tbc_install_keeps_its_raids_on_anniversary(self, tmp_path, monkeypatch):
+        # No site named, but a guild: set up when Anniversary was the default.
+        path, db_path = self._desktop(tmp_path, monkeypatch, {"guild_id": 7}, self.RAIDS)
+        ctx = AppContext.desktop(str(path), db_path)
+        assert ProfileService(JsonProfileStore(tmp_path / "profiles.json"), ctx).tag_untagged_raids() == 1
+
+        assert ctx.game_version == FRESH
+        assert self._listed(ctx) == {"FreshRaid0000000A", "LegacyRaid000000A"}
+
+    def test_untagged_raids_stay_untagged_when_their_site_is_unknown(self, tmp_path, monkeypatch):
+        _, db_path = self._desktop(tmp_path, monkeypatch, {}, self.RAIDS)
+        ctx = AppContext.desktop(db_path=db_path, with_config=False)  # config.json did not load: no site to go by
+        assert ProfileService(JsonProfileStore(tmp_path / "profiles.json"), ctx).tag_untagged_raids() == 0
+        assert "LegacyRaid000000A" in self._listed(ctx)
+
+    def test_a_profile_keeps_its_own_game_and_one_without_follows_the_toggle(self, tmp_path, monkeypatch):
+        path, db_path = self._desktop(tmp_path, monkeypatch, {"wcl_api_url": FOREVER_API}, self.RAIDS)
+        ctx = AppContext.desktop(str(path), db_path)
+
+        ctx.use_profile(Profile(slug="tbc", name="TBC", game_version=FRESH))
+        assert ctx.game_version == FRESH and ctx.scope.game_versions == (FRESH,)
+        ctx.use_profile(Profile(slug="kara", name="Kara", zones=("Karazhan",)))
+        assert ctx.scope.game_versions == (FOREVER,) and ctx.scope.zones == ("Karazhan",)
+
+    def test_a_context_built_by_hand_or_headless_is_not_split_by_game(self):
+        ctx = AppContext(config={"wcl_api_url": FRESH_API})
+        assert ctx.game_version is None and ctx.scope is None
+        headless = AppContext.headless(client=object(), storage=lambda: None)  # type: ignore[arg-type]
+        assert headless.game_version is None and headless.scope is None

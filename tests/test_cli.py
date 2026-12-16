@@ -141,7 +141,7 @@ class TestProfileCommand:
 
 
 class TestHistoryCommand:
-    def test_history_follows_the_saved_profile(self, monkeypatch, tmp_path, capsys, build_analysis):
+    def test_history_follows_the_saved_profile(self, monkeypatch, tmp_path, capsys, build_analysis, desktop_game):
         from wcl_app.profiles import JsonProfileStore, Profile, ProfileSet
         from wcl_core import paths
 
@@ -156,6 +156,9 @@ class TestHistoryCommand:
         monkeypatch.setattr(database, "PerformanceDB", lambda: real(str(db_path)))
         parser = cli.create_parser()
 
+        assert cli.run_history_query(parser.parse_args(["history", "HolyPriest"])) == 1  # on Forever: none of these
+        capsys.readouterr()
+        desktop_game("fresh")
         assert cli.run_history_query(parser.parse_args(["history", "HolyPriest"])) == 0
         assert "Raids tracked: 2" in capsys.readouterr().out
         tbc = Profile("tbc", "TBC", expansions=("The Burning Crusade",))

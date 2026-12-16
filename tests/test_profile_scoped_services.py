@@ -142,7 +142,8 @@ def test_a_fixed_scope_stays_fixed_when_the_profile_switches(ctx):
     assert _holy(service) == (2, 4)
 
 
-def test_the_desktop_context_starts_in_the_saved_profile(ctx):
+def test_the_desktop_context_starts_in_the_saved_profile(ctx, desktop_game):
+    desktop_game("fresh")  # the game the tagged raids are on
     assert AppContext.desktop(with_config=False).profile is None  # nothing saved: the plain app
     JsonProfileStore(paths.get_profiles_path()).save(ProfileSet(profiles=[TBC_ONLY], active="tbc"))
     desktop = AppContext.desktop(with_config=False, db_path=ctx.db_path)

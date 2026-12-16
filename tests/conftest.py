@@ -34,6 +34,29 @@ def isolated_profiles(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def isolated_config(tmp_path, monkeypatch):
+    """No test reads the real desktop's config.json: which game it names decides which stored raids a desktop
+    context lists. Tests start with none (WoW Forever); ``desktop_game`` writes one naming a game."""
+    from wcl_core import paths
+
+    monkeypatch.setattr(paths, "get_config_path", lambda: tmp_path / "config.json")
+
+
+@pytest.fixture
+def desktop_game(tmp_path):
+    """Write a config.json on a game's site, so desktop contexts list that game's raids: ``desktop_game("fresh")``."""
+    import json
+
+    from wcl_core.game_version import api_url_for
+
+    def write(game_version: str) -> None:
+        config = {"client_id": "id", "client_secret": "secret", "wcl_api_url": api_url_for(game_version)}
+        (tmp_path / "config.json").write_text(json.dumps(config), encoding="utf-8")
+
+    return write
+
+
+@pytest.fixture(autouse=True)
 def reset_global_state():
     """Reset singletons between tests."""
     import warcraftlogs_client.config as cfg

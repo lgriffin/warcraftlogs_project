@@ -326,3 +326,19 @@ class ProfileService:
                     repo.set_raid_era(row["report_id"], version, expansion)
                     changed += 1
         return changed
+
+    def tag_untagged_raids(self) -> int:
+        """``backfill_eras`` for a frontend's start-up, so raids stored before eras were tagged stop showing under
+        every game; returns how many changed.
+
+        Tags nothing when the site those raids came from is not known (no config, or one naming neither a site
+        nor a guild) or when storage fails: the raids then stay visible under every game, as before.
+        """
+        from wcl_app.game import UNTAGGED_SITE
+
+        if self.ctx is None or not (self.ctx.config.get(UNTAGGED_SITE) or configured_api_url(self.ctx.config)):
+            return 0
+        try:
+            return self.backfill_eras()
+        except StorageError:
+            return 0

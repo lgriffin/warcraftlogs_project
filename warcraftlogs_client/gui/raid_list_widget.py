@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..database import PerformanceDB
+from ..services import AppContext, RaidService
 from .styles import COLORS
 
 DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -98,8 +98,8 @@ class RaidListWidget(QWidget):
             self._all_raids = raids
         else:
             try:
-                with PerformanceDB() as db:
-                    self._all_raids = db.get_raid_list(limit=200)
+                # The game on the top bar's toggle and the active raid profile, read as they are now.
+                self._all_raids = RaidService(AppContext.desktop(with_config=False)).list_raids(limit=200)
                 self.status_message.emit(f"Loaded {len(self._all_raids)} raids")
             except (sqlite3.Error, OSError) as e:
                 self.status_message.emit(f"Error loading raids: {e}")
