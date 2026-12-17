@@ -94,7 +94,11 @@ jobs:
         uses: Minionguyjpro/Inno-Setup-Action@v1.3.0
         with:
           path: installer.iss
-          options: /O+ /DAppVersion=${{ steps.version.outputs.version }}
+          # One option per line: the action passes each line to ISCC as a single argument, so "/O+ /DAppVersion=…"
+          # on one line reads as /O with the output folder "+ /DAppVersion=…" (the failed v4.6.0 build).
+          options: |
+            /O+
+            /DAppVersion=${{ steps.version.outputs.version }}
 
       - name: Kill orphan ISCC process
         if: always()
