@@ -50,7 +50,10 @@ def test_installer_is_per_user_so_silent_updates_need_no_admin_prompt():
 def test_release_passes_the_app_version_to_the_installer():
     steps = _windows_steps()
     inno = next(s for s in steps if "Inno-Setup-Action" in s.get("uses", ""))
-    assert "/DAppVersion=${{ steps.version.outputs.version }}" in inno["with"]["options"]
+    # The action hands each line of options to ISCC as one argument, so every option needs its own line.
+    options = inno["with"]["options"].splitlines()
+    assert "/DAppVersion=${{ steps.version.outputs.version }}" in options
+    assert all(" /" not in line for line in options), "put each ISCC option on its own line"
     assert not inno.get("continue-on-error"), "a release without the installer leaves installed copies stranded"
     version = next(s for s in steps if s.get("id") == "version")
     assert "GITHUB_REF_NAME" in version["run"]
